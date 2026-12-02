@@ -5,10 +5,11 @@ import secrets
 
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
-from django.db.models import Avg, Count, DecimalField, OuterRef, Q, Subquery, Sum, Value
+from django.db.models import Avg, Count, DecimalField, OuterRef, Prefetch, Q, Subquery, Sum, Value
 from django.db.models.functions import Coalesce
+from django.utils.dateparse import parse_date
 from django.utils import timezone
-from rest_framework import mixins, status, viewsets
+from rest_framework import generics, mixins, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound, PermissionDenied, ValidationError
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -37,10 +38,12 @@ from workshop.models import (
 from workshop.permissions import IsVehicleOwnerOrGarageStaff
 from workshop.serializers import (
     AppointmentSerializer,
+    AppointmentRescheduleSerializer,
     AppointmentStatusUpdateSerializer,
     CustomerInvoicePaymentSerializer,
     CustomerEstimateSerializer,
     CustomerInvoiceSerializer,
+    CustomerServiceHistorySerializer,
     EstimateDecisionSerializer,
     EstimateWriteSerializer,
     JobCardSerializer,
@@ -147,6 +150,7 @@ class VehicleViewSet(
                 )
 
 
+@method_decorator(never_cache, name="dispatch")
 class AppointmentViewSet(
     mixins.ListModelMixin,
     mixins.CreateModelMixin,
@@ -154,6 +158,7 @@ class AppointmentViewSet(
     viewsets.GenericViewSet,
 ):
     serializer_class = AppointmentSerializer
+    permission_classes = (IsAuthenticated,)
     pagination_class = DefaultPagination
     throttle_classes = (ScopedRateThrottle,)
     throttle_scope = "booking"
@@ -161,7 +166,12 @@ class AppointmentViewSet(
     def get_permissions(self):
         if self.action in {"set_status", "create_job_card"}:
             return [IsCustomerManager()]
-        return [IsAuthenticated()]
+        route_name = getattr(getattr(self.request, "resolver_match", None), "url_name", "")
+        if route_name.startswith("staff-appointment-"):
+            return super().get_permissions()
+        if self.action in {"list", "create", "retrieve", "customer_cancel", "customer_reschedule"}:
+            return [IsGarageCustomer()]
+        return super().get_permissions()
 
     def get_queryset(self):
         user = self.request.user
@@ -232,6 +242,66 @@ class AppointmentViewSet(
                 resource_type="appointment",
                 resource_id=appointment.pk,
             )
+        return Response(AppointmentSerializer(appointment, context=self.get_serializer_context()).data)
+
+    @action(detail=True, methods=("post",), url_path="cancel")
+    def customer_cancel(self, request, pk=None):
+        appointment = self.get_object()
+        with transaction.atomic():
+            try:
+                appointment = Appointment.objects.select_for_update().get(pk=appointment.pk, customer=request.user)
+            except Appointment.DoesNotExist as exc:
+                raise NotFound from exc
+            if appointment.status == Appointment.Status.CANCELLED:
+                return Response(AppointmentSerializer(appointment, context=self.get_serializer_context()).data)
+            if appointment.status != Appointment.Status.REQUESTED:
+                raise ValidationError({"status": "Only requests awaiting garage confirmation can be cancelled here."})
+            appointment.status = Appointment.Status.CANCELLED
+            appointment.save(update_fields=("status", "updated_at"))
+            AuditLog.objects.create(
+                actor=request.user,
+                action="appointment.customer_cancelled",
+                resource_type="Appointment",
+                resource_id=str(appointment.pk),
+                summary="Customer cancelled an appointment request.",
+                source_ip=request.META.get("REMOTE_ADDR"),
+            )
+            notify_customer(
+                recipient_id=appointment.customer_id,
+                event="appointment_customer_cancelled",
+                title="Appointment request cancelled",
+                message="Your appointment request has been cancelled.",
+                resource_type="appointment",
+                resource_id=appointment.pk,
+            )
+        return Response(AppointmentSerializer(appointment, context=self.get_serializer_context()).data)
+
+    @action(detail=True, methods=("post",), url_path="reschedule")
+    def customer_reschedule(self, request, pk=None):
+        appointment = self.get_object()
+        serializer = AppointmentRescheduleSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        scheduled_for = serializer.validated_data["scheduled_for"]
+        with transaction.atomic():
+            try:
+                appointment = Appointment.objects.select_for_update().get(pk=appointment.pk, customer=request.user)
+            except Appointment.DoesNotExist as exc:
+                raise NotFound from exc
+            if appointment.status != Appointment.Status.REQUESTED:
+                raise ValidationError({"status": "Only requests awaiting garage confirmation can be rescheduled here."})
+            if scheduled_for <= timezone.now():
+                raise ValidationError({"scheduled_for": "Choose a future appointment time."})
+            if appointment.scheduled_for != scheduled_for:
+                appointment.scheduled_for = scheduled_for
+                appointment.save(update_fields=("scheduled_for", "updated_at"))
+                AuditLog.objects.create(
+                    actor=request.user,
+                    action="appointment.customer_rescheduled",
+                    resource_type="Appointment",
+                    resource_id=str(appointment.pk),
+                    summary="Customer rescheduled an appointment request.",
+                    source_ip=request.META.get("REMOTE_ADDR"),
+                )
         return Response(AppointmentSerializer(appointment, context=self.get_serializer_context()).data)
 
     @action(detail=True, methods=("post",), url_path="create-job")
@@ -331,41 +401,68 @@ class JobCardViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.
             ):
                 raise PermissionDenied("You can only update jobs assigned to you.")
             previous_status = job_card.status
-            if new_status != previous_status and new_status not in transitions.get(previous_status, set()):
+            status_changed = new_status != previous_status
+            if status_changed and new_status not in transitions.get(previous_status, set()):
                 raise ValidationError({"status": "This job changed. Reload before trying again."})
-            if new_status == JobCard.Status.ESTIMATE_READY and not Estimate.objects.filter(
+            requested_progress = serializer.validated_data.get(
+                "progress_percent",
+                progress_defaults[new_status] if status_changed else job_card.progress_percent,
+            )
+            requested_note = serializer.validated_data.get("customer_visible_note", job_card.customer_visible_note)
+            progress_changed = requested_progress != job_card.progress_percent
+            note_changed = requested_note != job_card.customer_visible_note
+            if not status_changed and not progress_changed and not note_changed:
+                return Response(JobCardSerializer(job_card, context=self.get_serializer_context()).data)
+
+            if status_changed and new_status == JobCard.Status.ESTIMATE_READY and not Estimate.objects.filter(
                 job_card=job_card,
                 status=Estimate.Status.SENT,
             ).exists():
                 raise ValidationError({"status": "Send a complete estimate before marking the job ready for approval."})
-            if new_status == JobCard.Status.APPROVED and not Estimate.objects.filter(
+            if status_changed and new_status == JobCard.Status.APPROVED and not Estimate.objects.filter(
                 job_card=job_card,
                 status__in=(Estimate.Status.APPROVED, Estimate.Status.PARTIALLY_APPROVED),
             ).exists():
                 raise ValidationError({"status": "The customer must approve estimate items before work can begin."})
-            if new_status == JobCard.Status.DELIVERED:
+            if status_changed and new_status == JobCard.Status.DELIVERED:
                 invoice = Invoice.objects.select_for_update().filter(job_card=job_card).first()
                 if invoice is None or invoice.status != Invoice.Status.PAID:
                     raise ValidationError({"status": "Record and confirm full payment before marking this vehicle delivered."})
             job_card.status = new_status
-            job_card.progress_percent = serializer.validated_data.get(
-                "progress_percent", progress_defaults[new_status]
-            )
-            if "customer_visible_note" in serializer.validated_data:
-                job_card.customer_visible_note = serializer.validated_data["customer_visible_note"]
-            job_card.save(update_fields=("status", "progress_percent", "customer_visible_note", "updated_at"))
-            JobStatusLog.objects.create(
-                job_card=job_card,
-                status=new_status,
-                actor=request.user,
-                note=job_card.customer_visible_note,
-            )
+            job_card.progress_percent = requested_progress
+            job_card.customer_visible_note = requested_note
+            changed_fields = ["updated_at"]
+            if status_changed:
+                changed_fields.append("status")
+            if progress_changed:
+                changed_fields.append("progress_percent")
+            if note_changed:
+                changed_fields.append("customer_visible_note")
+            job_card.save(update_fields=changed_fields)
+            if status_changed:
+                JobStatusLog.objects.create(
+                    job_card=job_card,
+                    status=new_status,
+                    actor=request.user,
+                    note=job_card.customer_visible_note,
+                )
             AuditLog.objects.create(
                 actor=request.user,
-                action="job_card.status",
+                action="job_card.status" if status_changed else "job_card.details",
                 resource_type="JobCard",
                 resource_id=str(job_card.pk),
-                summary=f"Job status changed from {previous_status} to {new_status}.",
+                summary=(
+                    f"Job status changed from {previous_status} to {new_status}."
+                    if status_changed
+                    else "Job " + " and ".join(
+                        field
+                        for changed, field in (
+                            (progress_changed, "progress"),
+                            (note_changed, "customer-visible note"),
+                        )
+                        if changed
+                    ) + " updated."
+                ),
                 source_ip=request.META.get("REMOTE_ADDR"),
             )
             customer_messages = {
@@ -387,6 +484,61 @@ class JobCardViewSet(mixins.ListModelMixin, mixins.RetrieveModelMixin, viewsets.
                     resource_id=job_card.pk,
                 )
         return Response(JobCardSerializer(job_card, context=self.get_serializer_context()).data)
+
+
+@method_decorator(never_cache, name="dispatch")
+class CustomerServiceHistoryView(generics.ListAPIView):
+    serializer_class = CustomerServiceHistorySerializer
+    permission_classes = (IsGarageCustomer,)
+    pagination_class = DefaultPagination
+    throttle_classes = (ScopedRateThrottle,)
+    throttle_scope = "profile"
+
+    def get_queryset(self):
+        delivered_at = JobStatusLog.objects.filter(
+            job_card_id=OuterRef("pk"),
+            status=JobCard.Status.DELIVERED,
+        ).order_by("created_at", "id").values("created_at")[:1]
+        timeline = JobStatusLog.objects.only(
+            "id", "job_card_id", "status", "created_at"
+        ).order_by("created_at", "id")
+        queryset = (
+            JobCard.objects.filter(
+                appointment__customer=self.request.user,
+                status=JobCard.Status.DELIVERED,
+            )
+            .annotate(customer_delivered_at=Subquery(delivered_at))
+            .select_related("appointment__service", "appointment__vehicle")
+            .prefetch_related(Prefetch("status_history", queryset=timeline, to_attr="customer_timeline"))
+        )
+        vehicle_id = self.request.query_params.get("vehicle")
+        if vehicle_id:
+            try:
+                vehicle_id = int(vehicle_id)
+            except (TypeError, ValueError) as exc:
+                raise ValidationError({"vehicle": "Choose a valid vehicle."}) from exc
+            if vehicle_id < 1:
+                raise ValidationError({"vehicle": "Choose a valid vehicle."})
+            queryset = queryset.filter(appointment__vehicle_id=vehicle_id)
+
+        date_from = self._parse_date_filter("from")
+        date_to = self._parse_date_filter("to")
+        if date_from and date_to and date_from > date_to:
+            raise ValidationError({"to": "Choose an end date on or after the start date."})
+        if date_from:
+            queryset = queryset.filter(customer_delivered_at__date__gte=date_from)
+        if date_to:
+            queryset = queryset.filter(customer_delivered_at__date__lte=date_to)
+        return queryset.order_by("-customer_delivered_at", "-id")
+
+    def _parse_date_filter(self, parameter):
+        raw_value = self.request.query_params.get(parameter)
+        if not raw_value:
+            return None
+        parsed_value = parse_date(raw_value)
+        if parsed_value is None:
+            raise ValidationError({parameter: "Use a valid YYYY-MM-DD date."})
+        return parsed_value
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -958,6 +1110,10 @@ class StaffReportsView(APIView):
                 created_at__gte=start_at,
                 created_at__lt=end_at,
             )
+            payment_summary = payments.aggregate(
+                total=Sum("amount_aed"),
+                successful_count=Count("id"),
+            )
             invoice_total = Invoice.objects.filter(
                 status__in=(Invoice.Status.ISSUED, Invoice.Status.PARTIALLY_PAID)
             ).aggregate(total=Sum("total_aed"))["total"] or Decimal("0.00")
@@ -967,8 +1123,8 @@ class StaffReportsView(APIView):
             ).aggregate(total=Sum("amount_aed"))["total"] or Decimal("0.00")
             invoice_balance = max(Decimal("0.00"), invoice_total - invoice_paid)
             finance = {
-                "payments_received_aed": str(payments.aggregate(total=Sum("amount_aed"))["total"] or Decimal("0.00")),
-                "successful_payment_count": payments.count(),
+                "payments_received_aed": str(payment_summary["total"] or Decimal("0.00")),
+                "successful_payment_count": payment_summary["successful_count"],
                 "invoices_issued": Invoice.objects.filter(issued_at__gte=start_at, issued_at__lt=end_at).count(),
                 "outstanding_balance_aed": str(invoice_balance),
             }

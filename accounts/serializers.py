@@ -18,10 +18,11 @@ class CustomerRegistrationSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(write_only=True, max_length=150)
     phone_number = serializers.CharField(required=False, allow_blank=True, max_length=32)
     referral_code = serializers.CharField(required=False, allow_blank=True, write_only=True, max_length=24)
+    company_website = serializers.CharField(required=False, allow_blank=True, write_only=True, max_length=200)
 
     class Meta:
         model = User
-        fields = ("id", "email", "password", "full_name", "phone_number", "referral_code")
+        fields = ("id", "email", "password", "full_name", "phone_number", "referral_code", "company_website")
         read_only_fields = ("id",)
 
     def validate_password(self, value):
@@ -39,6 +40,8 @@ class CustomerRegistrationSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        if attrs.pop("company_website", "").strip():
+            raise serializers.ValidationError({"detail": "Unable to process registration."})
         code = attrs.pop("referral_code", "").strip().upper()
         if code:
             referral_code = ReferralCode.objects.select_related("referrer").filter(code=code).first()

@@ -1,10 +1,12 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from accounts.permissions import IsCustomerManager
 from workshop.views import (
     AppointmentViewSet,
     CustomerEstimateViewSet,
     CustomerInvoiceViewSet,
+    CustomerServiceHistoryView,
     JobCardViewSet,
     JobEstimateSendView,
     JobEstimateView,
@@ -38,6 +40,22 @@ router.register("admin/inventory/adjustments", InventoryAdjustmentViewSet, basen
 router.register("admin/inventory/purchase-orders", PurchaseOrderViewSet, basename="purchase-order")
 
 urlpatterns = [
+    path(
+        "admin/appointments/",
+        AppointmentViewSet.as_view({"get": "list"}, permission_classes=(IsCustomerManager,)),
+        name="staff-appointment-list",
+    ),
+    path(
+        "admin/appointments/<int:pk>/status/",
+        AppointmentViewSet.as_view({"post": "set_status"}, permission_classes=(IsCustomerManager,)),
+        name="staff-appointment-status",
+    ),
+    path(
+        "admin/appointments/<int:pk>/create-job/",
+        AppointmentViewSet.as_view({"post": "create_job_card"}, permission_classes=(IsCustomerManager,)),
+        name="staff-appointment-create-job",
+    ),
+    path("me/service-history/", CustomerServiceHistoryView.as_view(), name="customer-service-history"),
     path("jobs/<int:job_card_id>/estimate/send/", JobEstimateSendView.as_view(), name="job-estimate-send"),
     path("jobs/<int:job_card_id>/estimate/", JobEstimateView.as_view(), name="job-estimate"),
     path("jobs/<int:job_card_id>/invoice/issue/", JobInvoiceIssueView.as_view(), name="job-invoice-issue"),

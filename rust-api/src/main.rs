@@ -75,6 +75,7 @@ fn mock_routes() -> Router {
         .route("/mock/v1/services/", get(services))
         .route("/mock/v1/me/vehicles/", get(vehicles).post(create_vehicle))
         .route("/mock/v1/me/vehicles/{id}/", axum::routing::patch(update_vehicle_schedule))
+        .route("/mock/v1/me/service-history/", get(customer_service_history))
         .route("/mock/v1/me/profile/", get(customer_profile).patch(update_customer_profile))
         .route("/mock/v1/me/data-export/", get(customer_data_export))
         .route("/mock/v1/me/deletion-requests/", get(customer_deletion_requests).post(create_customer_deletion_request))
@@ -116,6 +117,9 @@ fn mock_routes() -> Router {
         .route("/mock/v1/admin/reports/", get(reports))
         .route("/mock/v1/admin/customers/", get(customers))
         .route("/mock/v1/admin/appointments/", get(appointments))
+        .route("/mock/v1/me/appointments/", get(customer_appointments))
+        .route("/mock/v1/me/appointments/{id}/cancel/", post(cancel_customer_appointment))
+        .route("/mock/v1/me/appointments/{id}/reschedule/", post(reschedule_customer_appointment))
         .route("/mock/v1/admin/jobs/", get(jobs))
         .route("/mock/v1/admin/security/tokens/", get(token_sessions))
         .route("/mock/v1/admin/security/tokens/{id}/revoke/", post(revoke_token))
@@ -128,6 +132,7 @@ fn mock_routes() -> Router {
 struct MockState {
     sessions: Arc<RwLock<HashMap<String, TokenSession>>>,
     vehicles: Arc<RwLock<Vec<MockVehicle>>>,
+    customer_appointments: Arc<RwLock<Vec<serde_json::Value>>>,
     profile: Arc<RwLock<serde_json::Value>>,
     data_deletion_requests: Arc<RwLock<Vec<serde_json::Value>>>,
     notifications: Arc<RwLock<Vec<serde_json::Value>>>,
@@ -191,6 +196,20 @@ impl MockState {
                 fuel: "petrol".to_owned(),
                 created_at: now.to_rfc3339(),
             }])),
+            customer_appointments: Arc::new(RwLock::new(vec![serde_json::json!({
+                "id": 5101,
+                "vehicle": 1,
+                "vehicle_summary": "Toyota Land Cruiser · D 48291",
+                "service": 1,
+                "service_name": "Periodic maintenance",
+                "estimated_minutes": 90,
+                "scheduled_for": (now + Duration::days(2)).to_rfc3339(),
+                "mode": "dropoff",
+                "status": "requested",
+                "has_job_card": false,
+                "customer_notes": "",
+                "created_at": now.to_rfc3339()
+            })])),
             profile: Arc::new(RwLock::new(serde_json::json!({
                 "full_name": "Mariam Ahmed",
                 "email": "mariam@syamzgarage.test",
@@ -1047,6 +1066,16 @@ async fn create_support_ticket(
         "updated_at": now
     });
     state.support_tickets.write().await.insert(0, ticket.clone());
+    state.notifications.write().await.insert(0, serde_json::json!({
+        "id": state.next_notification.fetch_add(1, Ordering::Relaxed),
+        "event": "support_ticket_received",
+        "title": "Support request received",
+        "message": "The garage received your support request and will follow up.",
+        "resource_type": "support_ticket",
+        "resource_id": id.to_string(),
+        "created_at": now,
+        "read_at": null
+    }));
     Ok((axum::http::StatusCode::CREATED, Json(ticket)))
 }
 
@@ -1121,6 +1150,7 @@ async fn update_staff_support_ticket(
     let Some(ticket) = tickets.iter_mut().find(|row| row["id"].as_u64() == Some(id)) else {
         return Err(mock_error(axum::http::StatusCode::NOT_FOUND, "Support ticket not found."));
     };
+    let status_changed = input.status.as_ref().is_some_and(|status| ticket["status"].as_str() != Some(status.as_str()));
     if let Some(value) = input.status { ticket["status"] = serde_json::json!(value); }
     if let Some(value) = input.priority { ticket["priority"] = serde_json::json!(value); }
     if let Some(assigned_to) = input.assigned_to {
@@ -1135,7 +1165,22 @@ async fn update_staff_support_ticket(
         ticket["assigned_to_email"] = assignee.map_or(serde_json::Value::Null, |(_, email)| serde_json::json!(email));
     }
     ticket["updated_at"] = serde_json::json!(Utc::now().to_rfc3339());
-    Ok(Json(ticket.clone()))
+    let updated_ticket = ticket.clone();
+    let status_label = updated_ticket["status"].as_str().unwrap_or("updated").replace('_', " ");
+    drop(tickets);
+    if status_changed {
+        state.notifications.write().await.insert(0, serde_json::json!({
+            "id": state.next_notification.fetch_add(1, Ordering::Relaxed),
+            "event": "support_ticket_status",
+            "title": "Support request updated",
+            "message": format!("Your support request is now {status_label}."),
+            "resource_type": "support_ticket",
+            "resource_id": id.to_string(),
+            "created_at": Utc::now().to_rfc3339(),
+            "read_at": null
+        }));
+    }
+    Ok(Json(updated_ticket))
 }
 
 #[cfg(debug_assertions)]
@@ -1893,6 +1938,64 @@ async fn vehicles(State(state): State<MockState>) -> Json<serde_json::Value> {
 }
 
 #[cfg(debug_assertions)]
+#[derive(Deserialize)]
+struct MockServiceHistoryQuery {
+    page: Option<u32>,
+    vehicle: Option<u64>,
+    from: Option<String>,
+    to: Option<String>,
+}
+
+#[cfg(debug_assertions)]
+async fn customer_service_history(
+    Query(query): Query<MockServiceHistoryQuery>,
+) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
+    let date_from = query.from.as_deref().map(|value| {
+        NaiveDate::parse_from_str(value, "%Y-%m-%d")
+            .map_err(|_| mock_error(axum::http::StatusCode::BAD_REQUEST, "Use a valid from date in YYYY-MM-DD format."))
+    }).transpose()?;
+    let date_to = query.to.as_deref().map(|value| {
+        NaiveDate::parse_from_str(value, "%Y-%m-%d")
+            .map_err(|_| mock_error(axum::http::StatusCode::BAD_REQUEST, "Use a valid to date in YYYY-MM-DD format."))
+    }).transpose()?;
+    if date_from.zip(date_to).is_some_and(|(start, end)| start > end) {
+        return Err(mock_error(axum::http::StatusCode::BAD_REQUEST, "Choose an end date on or after the start date."));
+    }
+    let delivered_date = NaiveDate::from_ymd_opt(2026, 10, 22).expect("fixed demo date is valid");
+    let matches_filters = query.vehicle.map_or(true, |vehicle| vehicle == 1)
+        && date_from.map_or(true, |start| delivered_date >= start)
+        && date_to.map_or(true, |end| delivered_date <= end);
+    let results = if matches_filters && query.page.unwrap_or(1) == 1 {
+        vec![serde_json::json!({
+            "id": 1040,
+            "vehicle": 1,
+            "service_name": "Periodic maintenance",
+            "vehicle_summary": "Toyota Land Cruiser · D 48291",
+            "delivered_at": "2026-10-22T10:30:00Z",
+            "timeline": [
+                {"status": "Checked-in", "created_at": "2026-10-22T06:15:00Z"},
+                {"status": "Inspection", "created_at": "2026-10-22T06:40:00Z"},
+                {"status": "Estimate ready", "created_at": "2026-10-22T07:05:00Z"},
+                {"status": "Approved", "created_at": "2026-10-22T07:35:00Z"},
+                {"status": "Work in progress", "created_at": "2026-10-22T07:50:00Z"},
+                {"status": "Quality check", "created_at": "2026-10-22T09:40:00Z"},
+                {"status": "Ready", "created_at": "2026-10-22T10:05:00Z"},
+                {"status": "Invoice and payment", "created_at": "2026-10-22T10:18:00Z"},
+                {"status": "Delivered", "created_at": "2026-10-22T10:30:00Z"}
+            ]
+        })]
+    } else {
+        Vec::new()
+    };
+    Ok(Json(serde_json::json!({
+        "count": if matches_filters { 1 } else { 0 },
+        "next": null,
+        "previous": null,
+        "results": results
+    })))
+}
+
+#[cfg(debug_assertions)]
 fn valid_mock_vehicle_date(value: &Option<String>) -> bool {
     value.as_ref().map_or(true, |date| NaiveDate::parse_from_str(date, "%Y-%m-%d").is_ok())
 }
@@ -2191,6 +2294,85 @@ async fn appointments() -> Json<serde_json::Value> {
             {"id": "SG-2484", "customer": "Yousef M.", "vehicle": "Lexus LX", "vehicle_summary": "Lexus LX · D 31487", "service": "Engine diagnostics", "service_name": "Engine diagnostics", "time": "11:00", "scheduled_for": "2026-12-03T07:00:00Z", "status": "Confirmed", "initials": "YM"}
         ]
     }))
+}
+
+#[cfg(debug_assertions)]
+async fn customer_appointments(State(state): State<MockState>) -> Json<serde_json::Value> {
+    let appointments = state.customer_appointments.read().await;
+    Json(serde_json::json!({
+        "count": appointments.len(),
+        "next": null,
+        "previous": null,
+        "results": appointments.clone()
+    }))
+}
+
+#[cfg(debug_assertions)]
+async fn cancel_customer_appointment(
+    State(state): State<MockState>,
+    Path(id): Path<u64>,
+) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
+    let (updated, changed) = {
+        let mut appointments = state.customer_appointments.write().await;
+        let appointment = appointments
+            .iter_mut()
+            .find(|appointment| appointment["id"].as_u64() == Some(id))
+            .ok_or_else(|| mock_error(axum::http::StatusCode::NOT_FOUND, "Appointment not found."))?;
+        match appointment["status"].as_str() {
+            Some("cancelled") => (appointment.clone(), false),
+            Some("requested") => {
+                appointment["status"] = serde_json::json!("cancelled");
+                (appointment.clone(), true)
+            }
+            _ => return Err(mock_error(axum::http::StatusCode::CONFLICT, "Only requests awaiting garage confirmation can be cancelled here.")),
+        }
+    };
+    if changed {
+        let now = Utc::now().to_rfc3339();
+        let notification_id = state.next_notification.fetch_add(1, Ordering::Relaxed);
+        state.notifications.write().await.push(serde_json::json!({
+            "id": notification_id,
+            "event": "appointment_customer_cancelled",
+            "title": "Appointment request cancelled",
+            "message": "Your appointment request has been cancelled.",
+            "resource_type": "appointment",
+            "resource_id": updated["id"].to_string(),
+            "created_at": now,
+            "read_at": null
+        }));
+    }
+    Ok(Json(updated))
+}
+
+#[cfg(debug_assertions)]
+#[derive(Deserialize)]
+struct MockAppointmentReschedule {
+    scheduled_for: String,
+}
+
+#[cfg(debug_assertions)]
+async fn reschedule_customer_appointment(
+    State(state): State<MockState>,
+    Path(id): Path<u64>,
+    Json(input): Json<MockAppointmentReschedule>,
+) -> Result<Json<serde_json::Value>, (axum::http::StatusCode, Json<serde_json::Value>)> {
+    let scheduled_for = input
+        .scheduled_for
+        .parse::<DateTime<Utc>>()
+        .map_err(|_| mock_error(axum::http::StatusCode::BAD_REQUEST, "Choose a valid appointment time."))?;
+    if scheduled_for <= Utc::now() {
+        return Err(mock_error(axum::http::StatusCode::BAD_REQUEST, "Choose a future appointment time."));
+    }
+    let mut appointments = state.customer_appointments.write().await;
+    let appointment = appointments
+        .iter_mut()
+        .find(|appointment| appointment["id"].as_u64() == Some(id))
+        .ok_or_else(|| mock_error(axum::http::StatusCode::NOT_FOUND, "Appointment not found."))?;
+    if appointment["status"].as_str() != Some("requested") {
+        return Err(mock_error(axum::http::StatusCode::CONFLICT, "Only requests awaiting garage confirmation can be rescheduled here."));
+    }
+    appointment["scheduled_for"] = serde_json::json!(scheduled_for.to_rfc3339());
+    Ok(Json(appointment.clone()))
 }
 
 #[cfg(debug_assertions)]

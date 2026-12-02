@@ -27,10 +27,14 @@ Seed the public service list from the blueprint with `python manage.py seed_blue
 - GET /api/v1/services/
 - GET /api/v1/service-categories/
 - GET, POST /api/v1/me/vehicles/ and PATCH /api/v1/me/vehicles/<id>/ (customer-owned service dates/odometer; responses include last delivered-service date and derived service health; staff manager updates are audit-logged)
+- GET /api/v1/me/service-history/ (paginated delivered visits with vehicle and delivery-date filters, scoped to the signed-in customer)
+- Customer support submissions and staff status changes create generic in-app notifications; customer content, priority, and assignment are not copied into them.
 - GET, POST /api/v1/me/appointments/
 - GET, PATCH /api/v1/me/profile/ (customer contact details, language, and explicit marketing opt-ins; email is read-only)
-- POST /api/v1/me/appointments/<id>/status/ (staff confirm/cancel)
-- POST /api/v1/me/appointments/<id>/create-job/ (staff only, confirmed visits)
+- POST /api/v1/me/appointments/<id>/cancel/ and /reschedule/ (customer-owned requests awaiting confirmation only)
+- Customer appointment requests can be downloaded as calendar events with the configured service duration.
+- GET /api/v1/admin/appointments/ and POST /api/v1/admin/appointments/<id>/status/ (staff appointment management)
+- POST /api/v1/admin/appointments/<id>/create-job/ (staff only, confirmed visits)
 - GET /api/v1/jobs/ (role-scoped job cards and customer-visible progress)
 - GET, POST /api/v1/jobs/<id>/estimate/ (owner/advisor quote drafting with revision snapshots)
 - POST /api/v1/jobs/<id>/estimate/send/ (sends the saved version for customer line-item approval)

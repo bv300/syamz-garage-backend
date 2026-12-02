@@ -1,0 +1,484 @@
+=== PAGE 1 ===
+COMPLETE DIGITAL PLATFORM BLUEPRINT
+Website  +  Customer Dashboard
+ CRM  +  Loyalty & Offers
+Categories  |  Headings  |  Features  |  Live Updates  |  Cashback  |  Coupons
+Prepared for Tareeq Al Fakhr Auto Maintenance L.L.C S.P   |   Requirements Report   |   2026
+
+
+=== PAGE 2 ===
+WEBSITE  |  CUSTOMER DASHBOARD  |  CRM  |  LOYALTY
+ Complete Requirements Report
+Syamz Garage  |  Tareeq Al Fakhr Auto Maintenance L.L.C S.P
+1
+ 01
+Project Overview & How Everything Connects
+This report is the complete blueprint for the Syamz Garage digital platform: a professional website that
+attracts customers, a personal customer dashboard, and a CRM (Customer Relationship Management)
+back-office for your team. All three share one database, so when a technician updates a car's status in the
+workshop, the customer sees it on their phone within seconds.
+ In simple words: Think of it as three doors into one system. Door 1 (Website) is for new visitors. Door 2
+(Customer Dashboard) is where regular customers manage their cars, bookings, rewards and payments.
+Door 3 (CRM / Admin) is where you and your staff run the workshop, track every customer and run offers.
+Part
+Who uses it
+Main purpose
+A. Public Website
+Visitors, new customers
+Show services, build trust, collect bookings and enquiries,
+promote offers
+B. Customer
+Dashboard
+Registered customers
+Vehicles, live job status, bookings, invoices, loyalty points,
+coupons, cashback
+C. CRM & Workshop
+Admin
+Owner, advisors, technicians,
+accountant, marketing
+Customer records, job cards, estimates, billing, stock,
+campaigns, reports
+User roles and permissions
+ Role
+What they can do
+Visitor
+Browse services, view offers, request a quote or booking (no login)
+Customer
+Register, add vehicles, book, track jobs live, approve estimates, pay, earn and redeem
+rewards
+Service Advisor / Front Desk
+Create job cards, prepare estimates and invoices, call and message customers,
+handle complaints
+Technician
+See assigned jobs only, update status, upload photos and videos, log parts used
+Store Manager
+Manage spare-parts stock, suppliers and purchase orders
+Accountant
+Invoices, payments, expenses, tax and financial reports
+Marketing Manager
+Create offers, coupons, loyalty rules and campaigns
+Owner / Admin
+Full access to every module, staff, settings and all reports
+ 02
+Public Website: Pages, Headings & Service Categories
+In simple words: The website is your 24-hour showroom. Its job is simple: make a visitor trust Syamz Garage
+and press Book Now within a few seconds.
+Main menu (top navigation)
+Home • About Us • Services • Offers & Packages • Book Appointment • Spare Parts / Accessories (optional) •
+Gallery • Reviews • Blog / Car Care Tips • Contact & Location • Login / Register
+Home page sections (top to bottom)
+■
+Hero banner: strong headline, current offer, Book Now button, plus a quick booking box (car make, model,
+service, date).
+■
+Our Services: icon cards for each category. Offers slider: festival and seasonal deals with countdown
+timers.
+■
+Why Choose Syamz: trained technicians, genuine parts, warranty, pick-and-drop, transparent live updates.
+
+
+=== PAGE 3 ===
+WEBSITE  |  CUSTOMER DASHBOARD  |  CRM  |  LOYALTY
+ Complete Requirements Report
+Syamz Garage  |  Tareeq Al Fakhr Auto Maintenance L.L.C S.P
+2
+■
+Loyalty teaser: 'Join and earn points on every visit'. Live counters: cars serviced, happy customers, years of
+experience.
+■
+Reviews (Google rating), Brands we service logos, Gallery of before/after work, WhatsApp chat button.
+■
+Footer: address with map, working hours, phone, social links, privacy and terms (use your trade name
+Tareeq Al Fakhr Auto Maintenance L.L.C S.P).
+Service categories (edit to match what your workshop offers)
+ Category
+Typical services inside it
+Periodic Maintenance
+Basic and full service, oil and filter change, brake fluid, coolant, gearbox oil,
+kilometre-based schedules
+Mechanical Repair
+Engine, gearbox, clutch, suspension, steering, exhaust, radiator, timing belt
+Electrical & Diagnostics
+Computer scanning, battery, alternator, starter, wiring, sensors, warning lights
+AC Service
+Gas refill, compressor, condenser, cabin filter, cooling check
+Brakes & Tyres
+Pads and discs, tyres, wheel alignment, balancing, puncture repair
+Body Work & Paint
+Denting, painting, scratch removal, bumper repair, accident repair
+Detailing & Care
+Wash, polish, ceramic coating, PPF, tinting, interior deep clean, anti-rust
+Inspection & Testing
+Pre-purchase check, annual registration test, insurance inspection
+Emergency
+Roadside help, towing, jump start, flat tyre
+Accessories
+Dash cam, audio, lights, alloys, seat covers, tracking devices
+Every service page should show: what is included, starting price by car size (hatchback / sedan / SUV /
+luxury), estimated time, warranty, before/after photos, FAQs and a Book Now button. Also add: About Us,
+Contact, Request a Quote (with photo upload), FAQ, Privacy Policy, Terms and Warranty Policy.
+ 03
+Customer Registration, Complete Profile & Vehicles
+In simple words: This is the heart of the CRM. Every customer gets one permanent record that stores who
+they are, what they drive, what they spent and how to reach them. The better this record, the better your
+offers and follow-ups.
+Login options: mobile number with OTP (main), email and password, Google login. Complete customer
+record:
+ Group
+Fields stored
+Personal
+Customer ID (automatic), name, photo, gender, date of birth, anniversary, nationality,
+preferred language
+Contact
+Mobile, alternate mobile, WhatsApp, email, best contact method and time
+Address
+Home and work address, area, emirate, country, map pin
+Identification
+ID number and driving licence with expiry (optional, stored securely)
+Company / Fleet
+Company name, trade licence, VAT number, contact person, credit limit, payment terms,
+number of vehicles
+Preferences
+Pick-up and drop service, preferred technician and branch, notification choices
+Consent
+SMS, email and WhatsApp permission with date (needed for legal marketing)
+Relationship
+Customer type (individual / fleet / VIP), source (walk-in, website, referral, ads), referred by,
+tags, internal notes
+Financial summary
+Total spent, outstanding balance, wallet balance, loyalty points, cashback earned
+
+
+=== PAGE 4 ===
+WEBSITE  |  CUSTOMER DASHBOARD  |  CRM  |  LOYALTY
+ Complete Requirements Report
+Syamz Garage  |  Tareeq Al Fakhr Auto Maintenance L.L.C S.P
+3
+Vehicle management (one customer, many vehicles)
+■
+Details: make, model, variant, year, colour, fuel, transmission, plate number, chassis (VIN), engine number,
+current odometer, tyre size, photos and documents.
+■
+Dates tracked: registration expiry, insurance expiry, warranty expiry, last service, next service due (by date
+and by km).
+■
+Dashboard features: full service timeline per car, health status (OK / due soon / overdue), recommended
+services by mileage, digital inspection reports, stored invoices.
+In simple words: Automatic reminders for service, insurance and registration bring customers back without
+you calling anyone. This is one of the biggest sources of repeat revenue.
+ 04
+Customer Dashboard (Customer's Home Screen)
+In simple words: After login, the customer should see everything about their cars and rewards in one clean
+screen, with the most important things (live job status and what needs approval) at the top.
+Dashboard section
+What the customer sees
+Welcome & summary
+cards
+Name, loyalty tier badge, points balance, wallet and cashback balance, active coupons,
+active jobs
+My Vehicles
+Car cards with plate number, next service countdown, status colour, Book Service button
+Live Service Status
+Real-time progress bar, current stage, technician name, expected finish time, photos,
+chat
+Approvals Needed
+Pending estimates and extra-work requests: Approve / Reject / Ask question
+Upcoming Appointments
+Date, time, service; reschedule, cancel, add to calendar
+Service History
+Filter by car or date; download invoice and job report
+Invoices & Payments
+Paid and unpaid bills, pay online, receipts, payment history
+Loyalty & Rewards
+Points, tier progress bar, points history, rewards to redeem
+Offers For You
+Personal offers and coupons with expiry dates
+Wallet & Cashback
+Balance, credits and debits, expiry dates, top-up
+Refer & Earn
+Personal code and link, WhatsApp share, friends joined, rewards earned
+Support & Feedback
+Chat, call, raise a complaint, rate the service, leave a Google review
+My Profile
+Edit details, addresses, notification settings, privacy and account deletion request
+ 05
+Booking & Live Service Tracking (Job Card)
+In simple words: Booking removes phone-call chaos. The Job Card is the digital file created every time a car
+enters the workshop. Each time staff change its status, the customer is notified automatically. This is your 'live
+updates' feature and builds huge trust because customers can see the work.
+Online booking flow
+■
+Select vehicle, service or package, notes and photos, then branch, date and time slot (only free slots are
+shown).
+■
+Choose service mode: drop-off, pick-up and delivery, or mobile service. Price estimate and duration are
+shown before confirming.
+■
+Apply coupon or points, optional advance payment, instant confirmation by WhatsApp / SMS / email,
+reminders 24 hours and 2 hours before.
+
+
+=== PAGE 5 ===
+WEBSITE  |  CUSTOMER DASHBOARD  |  CRM  |  LOYALTY
+ Complete Requirements Report
+Syamz Garage  |  Tareeq Al Fakhr Auto Maintenance L.L.C S.P
+4
+■
+Staff can also create bookings for walk-ins and phone calls, manage waiting lists and no-shows.
+Job status stages (customer sees these live)
+ #
+Stage
+What happens
+Customer alert
+1
+Checked-in
+Car received; odometer, fuel level and existing damage
+photographed; digital signature
+Yes
+2
+Inspection
+Technician diagnoses; findings with photos and videos
+Yes
+3
+Estimate ready
+Itemised parts, labour and tax sent for approval
+Yes + approval
+4
+Approved
+Customer approves all or selected items online
+Internal
+5
+Waiting for parts
+Parts ordered, expected arrival shown
+Yes
+6
+Work in progress
+Progress percentage and photos; extra issues raised separately
+Yes
+7
+Quality check
+Supervisor inspection and test drive
+Optional
+8
+Ready / washed
+Car cleaned and ready for pick-up
+Yes
+9
+Invoice & payment
+Final bill; loyalty points credited automatically
+Yes
+10
+Delivered
+Handover; feedback request; next service date set
+Yes
+Extra live features: real-time updates without refreshing, old-part vs new-part photos, delay alerts with
+reason, two-way chat on the job, traffic-light inspection report (green, amber, red), time log of who did what
+and when, warranty per job and per part.
+ 06
+Billing, Loyalty Program, Offers, Coupons, Cashback & Referral
+In simple words: Billing makes payment easy; loyalty and offers make customers come back. Together they
+turn one-time visitors into regular customers.
+Estimates, invoices and payments
+■
+Estimate builder (labour, parts, discounts, tax, versions) with online approval and timestamp; branded PDF
+tax invoices.
+■
+Payment by card, bank transfer, cash, Apple Pay / Google Pay and online gateway; part payment, deposit,
+refund and credit notes; instalment options (optional).
+■
+Credit accounts with limits and monthly statements for fleet and company customers; insurance-claim
+jobs with claim number and approval status.
+■
+Loyalty points, coupons, cashback and wallet are applied automatically at checkout.
+Loyalty program
+■
+Earn: points on every spend (for example 1 point per 1 AED), bonus for first visit, birthday, review, referral,
+completing scheduled services, plus double-points days.
+■
+Redeem: convert points to discount (example: 100 points = 1 AED) or pick rewards such as free wash, free AC
+check, free oil change. Points can expire after a set period, with reminders.
+■
+Admin control: earn rate, tier rules, caps, manual adjustments with a reason log, and fraud checks.
+Tier
+How to reach
+Benefits (example, adjustable)
+Silver
+Free on joining
+Standard points, birthday offer, free wash on first service
+Gold
+Mid yearly spend
+1.25x points, priority booking, free inspection, 5% parts discount
+Platinum
+High yearly spend
+1.5x points, free pick-and-drop, free wash each visit, 10% labour discount,
+dedicated advisor
+VIP / Fleet
+Invitation or contract
+2x points, credit terms, annual contract rates, concierge service
+
+
+=== PAGE 6 ===
+WEBSITE  |  CUSTOMER DASHBOARD  |  CRM  |  LOYALTY
+ Complete Requirements Report
+Syamz Garage  |  Tareeq Al Fakhr Auto Maintenance L.L.C S.P
+5
+Offers, coupons, cashback and wallet
+ Feature
+Explanation and examples
+Offer types
+Percentage off, flat discount, free add-on, combo packages, buy-3-get-1, festival and seasonal
+deals, off-peak and flash sales, birthday and win-back offers, offers by car make or age, annual
+maintenance contracts
+Coupon engine
+Codes with minimum bill, maximum discount, valid dates, per-customer and total limits,
+services included, tier-only coupons, personal QR coupons, stacking rules, redemption and ROI
+report
+Cashback
+A percentage returned to the customer's wallet after payment, with expiry and a maximum use
+per bill
+Wallet
+Balance, full ledger, top-up with bonus (pay 500, get 550), gift cards and vouchers
+Refer & Earn
+Unique code and link; both friend and referrer get a reward after the friend's first paid job; abuse
+protection (same phone or car, monthly caps)
+ 07
+Notifications, CRM Tools, Inventory & Workshop Management
+In simple words: Notifications keep customers informed automatically. CRM tools help your team follow up,
+sell and solve problems. Inventory and workshop tools keep the back-office under control.
+Automatic notifications
+ Channel
+Used for
+WhatsApp Business
+Live job updates, estimates, invoices, payment links, reminders, offers (most effective
+channel)
+SMS / OTP
+Login codes, short alerts and reminders
+Email
+Invoices, reports, statements, newsletters
+Push / in-app
+Instant status, approvals, offers, notification history
+Triggers: booking confirmed or changed, estimate ready, work started, delay, car ready, payment received;
+service due by date or km; insurance and registration expiry (30, 15, 7 days); birthday and anniversary; points
+or coupon expiring; win-back after 90 or 180 days; feedback request after delivery with low ratings escalated
+to the manager. Templates in English, Arabic, Malayalam and Hindi.
+CRM (admin side)
+■
+Customer 360 view: profile, vehicles, visits, invoices, loyalty, coupons, wallet, calls, messages, tickets, notes
+on one screen; search by name, phone, plate or VIN; duplicate merge; Excel import and export.
+■
+Leads and enquiries: capture from website, WhatsApp, calls and walk-ins; pipeline New, Contacted, Quote
+Sent, Follow-up, Booked, Won or Lost (with reason); follow-up reminders.
+■
+Segments and campaigns: group by tier, spend, last visit, car make or age, birthday month, inactive or
+due-for-service; send by WhatsApp, SMS or email with a coupon; see delivered, clicked, booked and
+revenue.
+■
+Complaints and feedback: ticket system with priority and response-time targets, rework tracking, NPS and
+ratings per technician and advisor, Google review invitations for happy customers.
+Inventory, workshop and staff
+■
+Spare parts: catalogue with part numbers, compatible cars, cost and selling price, stock per branch,
+low-stock alerts, suppliers, purchase orders, barcode scanning, parts auto-deducted from job cards,
+warranty claims.
+■
+Workshop: bay and lift scheduling, technician workload and productivity, labour rate card, inspection and
+quality checklists, staff roles, attendance, commission and incentives, multi-branch support.
+
+
+=== PAGE 7 ===
+WEBSITE  |  CUSTOMER DASHBOARD  |  CRM  |  LOYALTY
+ Complete Requirements Report
+Syamz Garage  |  Tareeq Al Fakhr Auto Maintenance L.L.C S.P
+6
+ 08
+Reports, Security, Data Model & Technology
+In simple words: Reports show what is making money. Security protects customer data. The data model and
+technology list are for your developer.
+Report area
+What you can measure
+Sales & finance
+Daily and monthly revenue, service vs parts income, average bill, outstanding payments,
+profit per job, tax report
+Customers
+New vs returning, retention, lifetime value, top and inactive customers, best lead sources
+Operations
+Jobs per day, turnaround time, bay usage, technician productivity, delays, rework rate
+Loyalty & offers
+Points issued, redeemed and expired; tier mix; coupon ROI; cashback liability; referrals
+Marketing & quality
+Campaign results, lead funnel, NPS, rating, complaint resolution time
+Inventory
+Stock value, fast and slow movers, stock-outs, supplier performance
+Security and compliance: role-based permissions, two-factor login for staff, audit log of discounts, refunds,
+points and price changes, HTTPS encryption, daily backups, consent records, data export and deletion on
+request (UAE data-protection rules), Arabic right-to-left support, multi-currency.
+Main database tables (for the developer)
+customers, vehicles, services, appointments, job_cards, job_status_log, job_items, estimates, invoices,
+payments, parts, suppliers, purchase_orders, loyalty_accounts, loyalty_transactions, loyalty_tiers,
+offers, coupons, coupon_redemptions, wallets, wallet_transactions, referrals, leads, tickets, feedback,
+campaigns, messages, notifications, documents, staff, audit_logs. Each customer links to many vehicles;
+each vehicle to many job cards; each job card to its estimate, invoice, parts, photos, points earned and status
+history.
+ Layer
+Recommended options
+Website and portal
+Next.js / React (fast and SEO-friendly); installable web app first, native mobile app later
+Backend and database
+Node.js, Laravel or Django with PostgreSQL / MySQL and Redis
+Live updates
+WebSockets or Firebase / Supabase realtime
+Messaging and
+payments
+WhatsApp Business API, SMS gateway, email service; Stripe, PayTabs, Telr or Network
+International
+Other
+Cloud storage for photos, Google Maps, accounting link (Zoho Books / QuickBooks),
+analytics, SSL hosting with backups
+ 09
+Phased Build Plan & Final Checklist
+In simple words: Do not build everything at once. Launch the essentials first, then add engagement and
+growth tools in phases. This lowers cost and lets real customers guide what you build next.
+Phase
+Scope
+Result
+1. MVP
+Website, service pages, OTP registration, customer and vehicle
+records, online booking, CRM basics, job cards with status, PDF
+invoices, WhatsApp / SMS confirmation
+Start taking bookings with
+proper customer records
+2. Engagement
+Live tracking with photos, online estimate approval, online
+payment, loyalty points and tiers, coupons and offers, service
+reminders, feedback and reviews
+Customers return more; full
+transparency
+
+
+=== PAGE 8 ===
+WEBSITE  |  CUSTOMER DASHBOARD  |  CRM  |  LOYALTY
+ Complete Requirements Report
+Syamz Garage  |  Tareeq Al Fakhr Auto Maintenance L.L.C S.P
+7
+Phase
+Scope
+Result
+3. Growth
+Cashback wallet, referrals, campaign builder, lead pipeline,
+memberships, inventory, advanced reports
+Marketing automation and
+profit control
+4. Scale
+Mobile app, multi-branch, driver tracking, fleet accounts,
+accounting integration, AI service recommendations
+Premium experience and
+expansion
+Checklist before development starts
+■
+Finalise service list and price list; decide loyalty rules (earn rate, tiers, expiry) and cashback budget.
+■
+Collect logo files, photos, workshop details, trade licence and policies; choose payment gateway and
+WhatsApp provider.
+■
+Decide languages and currency (AED); decide whether to build custom or customise an existing
+garage-management platform.

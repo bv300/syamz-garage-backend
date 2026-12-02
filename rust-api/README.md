@@ -10,11 +10,13 @@ Available development routes:
 - GET /mock/v1/services/
 - GET /mock/v1/admin/dashboard/
 - GET /mock/v1/admin/appointments/
+- GET /mock/v1/me/appointments/, POST /mock/v1/me/appointments/:id/cancel/, POST /mock/v1/me/appointments/:id/reschedule/ (synthetic customer records; self-service only while requested; includes service duration for calendar export)
 - GET /mock/v1/admin/jobs/
 - GET, POST /mock/v1/me/vehicles/ and PATCH /mock/v1/me/vehicles/:id/
+- GET /mock/v1/me/service-history/ (synthetic delivered job and status timeline; supports vehicle, from, and to filters)
 - GET /mock/v1/me/data-export/ (synthetic customer and vehicle data only)
 - GET, POST /mock/v1/me/deletion-requests/ (synthetic in-memory request state only)
-- GET /mock/v1/me/notifications/, POST /mock/v1/me/notifications/read-all/, POST /mock/v1/me/notifications/:id/read/
+- GET /mock/v1/me/notifications/, POST /mock/v1/me/notifications/read-all/, POST /mock/v1/me/notifications/:id/read/ (support submission and status changes add synthetic inbox events)
 - GET /mock/v1/admin/security/tokens/?state=outstanding
 - GET /mock/v1/admin/security/tokens/?state=blacklisted
 - POST /mock/v1/admin/security/tokens/:id/revoke/

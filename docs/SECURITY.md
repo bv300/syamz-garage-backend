@@ -15,13 +15,14 @@
 - Access token: 5 minutes; held in browser memory and sent as a Bearer header.
 - Refresh token: rotating, 7 days, HttpOnly, SameSite=Lax, Secure outside development.
 - Rotation blacklists the previous refresh token. Logout blacklists the current refresh token.
+- Appointment self-service rechecks ownership under a row lock and allows cancellation or rescheduling only before garage confirmation; staff appointment controls use manager-only routes.
 - Staff refresh-token listing and revocation are owner/superuser-only. Responses show user, JTI identifier, issue/expiry timestamps, and status; never the encoded JWT.
 - The outstanding-session list excludes expired refresh tokens, private session, job, and customer-finance responses are marked no-store, and token metadata admin pages do not display encoded token fields.
 - Revocation affects refresh tokens. A previously issued access token remains valid until its short expiry unless the user is disabled or the signing key is rotated. Do not imply immediate access-token revocation.
 
 ## Bot and brute-force protection
 
-The API uses Django Axes for failed password attempts, scoped DRF throttles for ordinary usage limits, a 5-failure per-email/IP cache lockout for all login failures (including staff TOTP failures), and Redis-backed cache outside local development. DRF throttling and app lockouts are usage guards, not stand-alone defenses against distributed brute force or denial-of-service. Production must add edge rate limits/WAF and configure trusted proxy counts deliberately.
+The API uses Django Axes for failed password attempts, scoped DRF throttles for ordinary usage limits, a 5-failure per-email/IP cache lockout for all login failures (including staff TOTP failures), and Redis-backed cache outside local development. Public registration also has a hidden honeypot field and a 5-per-hour registration throttle. The honeypot catches basic automated form submissions; it is supplementary and can be bypassed. DRF throttling and app lockouts are usage guards, not stand-alone defenses against distributed brute force or denial-of-service. Production must add edge rate limits/WAF and configure trusted proxy counts deliberately.
 
 The Rust mock API is not a bot defense. It prevents development fixtures from reaching real business data or providers and allows UI request flows to be exercised safely.
 
@@ -45,9 +46,13 @@ Collect only fields needed for the current workflow. Government IDs, driving lic
 
 Customers can change their name, phone and WhatsApp numbers, preferred language, and separate email/SMS/WhatsApp marketing opt-ins. Email and account role are read-only in that profile endpoint. Profile responses use no-store caching; updates create an audit event without copying contact values into the audit summary. Changes to marketing opt-ins update a consent timestamp, which is included in the customer profile and export. Customer support lists are scoped to the authenticated customer. The staff queue requires an owner, advisor, or store manager account, returns no-store responses, limits assignee choices to active staff, and audit-logs status, priority, and assignment changes without copying ticket contents into audit summaries.
 
+The completed-service history endpoint filters by the authenticated customer, paginates records, uses no-store caching, and returns only service identity, vehicle summary, delivery time, and status timestamps. It excludes status-log notes and actor identity.
+
+Workshop status updates are row-locked. Repeating the current status without changing progress or the customer-visible note is a no-op; a repeated request cannot reset progress or add duplicate status-history/audit records. Progress or note edits are audited separately and are not misrepresented as status transitions.
+
 Customer data export uses an authenticated, customer-scoped allowlist and streams JSON without writing an export file to storage. The endpoint is rate-limited and sends `Cache-Control: private, no-store`. Deletion requests are scoped to the signed-in customer, deduplicated while active, and audited. Only owners can review them in OTP-protected admin. The application does not erase account records automatically because the garage's legal retention and financial-record rules have not been supplied.
 
-The in-app notification API filters every list and read update by the signed-in customer and exposes only generic event messages; it does not expose staff-only job notes or external-provider payloads. Inbox responses are no-store. Email, SMS, WhatsApp, and push delivery are not enabled.
+The in-app notification API filters every list and read update by the signed-in customer and exposes only generic event messages; it does not expose staff-only job notes, support-ticket content, or external-provider payloads. Support receipt/status notifications are written in the same database transaction as the ticket change. Inbox responses are no-store. Email, SMS, WhatsApp, and push delivery are not enabled.
 
 Offer management is restricted to owners and marketing managers, returns no-store responses, validates coupon bounds and offer dates, and audit-logs changes without logging coupon/customer data. Coupon redemption and campaign delivery are not exposed until their policies and providers are configured.
 

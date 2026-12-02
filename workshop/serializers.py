@@ -132,6 +132,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
     customer_email = serializers.EmailField(source="customer.email", read_only=True)
     vehicle_summary = serializers.SerializerMethodField()
     service_name = serializers.CharField(source="service.name", read_only=True)
+    estimated_minutes = serializers.IntegerField(source="service.estimated_minutes", read_only=True)
     has_job_card = serializers.SerializerMethodField()
 
     class Meta:
@@ -143,6 +144,7 @@ class AppointmentSerializer(serializers.ModelSerializer):
             "vehicle_summary",
             "service",
             "service_name",
+            "estimated_minutes",
             "scheduled_for",
             "mode",
             "status",
@@ -234,10 +236,45 @@ class JobCardSerializer(serializers.ModelSerializer):
         return invoice.invoice_number if invoice else None
 
 
+class CustomerServiceHistorySerializer(serializers.ModelSerializer):
+    vehicle = serializers.IntegerField(source="appointment.vehicle_id", read_only=True)
+    service_name = serializers.CharField(source="appointment.service.name", read_only=True)
+    vehicle_summary = serializers.SerializerMethodField()
+    delivered_at = serializers.DateTimeField(source="customer_delivered_at", read_only=True, allow_null=True)
+    timeline = serializers.SerializerMethodField()
+
+    class Meta:
+        model = JobCard
+        fields = ("id", "vehicle", "service_name", "vehicle_summary", "delivered_at", "timeline")
+
+    def get_vehicle_summary(self, obj):
+        vehicle = obj.appointment.vehicle
+        return f"{vehicle.make} {vehicle.model} · {vehicle.plate_number}"
+
+    def get_timeline(self, obj):
+        timeline = []
+        previous_status = None
+        for entry in getattr(obj, "customer_timeline", ()):
+            if entry.status == previous_status:
+                continue
+            timeline.append({"status": entry.get_status_display(), "created_at": entry.created_at})
+            previous_status = entry.status
+        return timeline
+
+
 class AppointmentStatusUpdateSerializer(serializers.Serializer):
     status = serializers.ChoiceField(
         choices=(Appointment.Status.CONFIRMED, Appointment.Status.CANCELLED),
     )
+
+
+class AppointmentRescheduleSerializer(serializers.Serializer):
+    scheduled_for = serializers.DateTimeField()
+
+    def validate_scheduled_for(self, value):
+        if value <= timezone.now():
+            raise serializers.ValidationError("Choose a future appointment time.")
+        return value
 
 
 class JobStatusUpdateSerializer(serializers.Serializer):

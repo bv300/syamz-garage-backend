@@ -17,6 +17,7 @@ from accounts.permissions import IsCustomerManager, IsEngagementManager, IsGarag
 from accounts.models import User
 from api.pagination import DefaultPagination
 from crm.models import AuditLog, Feedback, SupportTicket
+from crm.notifications import notify_customer
 from engagement.models import Coupon, LoyaltyAccount, LoyaltyTransaction, Offer, Referral, ReferralCode, Wallet
 from engagement.serializers import (
     CustomerFeedbackSerializer,
@@ -254,7 +255,24 @@ class CustomerSupportView(generics.ListCreateAPIView):
         return SupportTicket.objects.filter(customer=self.request.user).order_by("-updated_at", "-id")
 
     def perform_create(self, serializer):
-        serializer.save(customer=self.request.user)
+        with transaction.atomic():
+            ticket = serializer.save(customer=self.request.user)
+            AuditLog.objects.create(
+                actor=self.request.user,
+                action="support.ticket.created",
+                resource_type="support_ticket",
+                resource_id=str(ticket.pk),
+                summary="Customer submitted a support ticket.",
+                source_ip=self.request.META.get("REMOTE_ADDR"),
+            )
+            notify_customer(
+                recipient_id=ticket.customer_id,
+                event="support_ticket_received",
+                title="Support request received",
+                message="The garage received your support request and will follow up.",
+                resource_type="support_ticket",
+                resource_id=ticket.pk,
+            )
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -306,9 +324,11 @@ class StaffSupportTicketViewSet(
         return Response(StaffSupportAssigneeSerializer(staff, many=True).data)
 
     def perform_update(self, serializer):
-        ticket = serializer.instance
-        previous = (ticket.status, ticket.priority, ticket.assigned_to_id)
+        ticket_id = serializer.instance.pk
         with transaction.atomic():
+            ticket = SupportTicket.objects.select_for_update().get(pk=ticket_id)
+            previous = (ticket.status, ticket.priority, ticket.assigned_to_id)
+            serializer.instance = ticket
             updated = serializer.save()
             current = (updated.status, updated.priority, updated.assigned_to_id)
             if current != previous:
@@ -326,6 +346,15 @@ class StaffSupportTicketViewSet(
                     resource_id=str(updated.pk),
                     summary="Support ticket updated: " + ", ".join(changed) + ".",
                     source_ip=self.request.META.get("REMOTE_ADDR"),
+                )
+            if current[0] != previous[0]:
+                notify_customer(
+                    recipient_id=updated.customer_id,
+                    event="support_ticket_status",
+                    title="Support request updated",
+                    message=f"Your support request is now {updated.get_status_display().lower()}.",
+                    resource_type="support_ticket",
+                    resource_id=updated.pk,
                 )
 
 

@@ -18,11 +18,11 @@ The PDF is treated as product input. Its framework alternatives are not binding:
 
 Build order: accounts-security → workshop → engagement-crm → portals; local-mock-api follows the API contract and never connects to production data.
 
-Current customer workflow: customers can review job progress (the portal polls status every 30 seconds), read and mark in-app workshop notifications, edit their name/contact details/language/communication opt-ins, export their current platform data, and submit an account-data deletion request for owner review. They can review sent estimates, approve selected line items or reject the quote, and view issued invoices and payment balances. They can view offers/rewards, create a referral code, submit support tickets, and rate delivered work. Owners/advisors prepare quotes; owners/accountants issue invoices and can record confirmed offline receipts. WebSocket/push delivery and online payment capture remain disabled until their infrastructure/providers are selected and configured.
+Current customer workflow: customers can review live job progress (the portal polls status every 30 seconds) and paginated completed-service timelines, read and mark in-app workshop notifications, edit their name/contact details/language/communication opt-ins, export their current platform data, and submit an account-data deletion request for owner review. They can review sent estimates, approve selected line items or reject the quote, and view issued invoices and payment balances. They can view offers/rewards, create a referral code, submit support tickets, and rate delivered work. Owners/advisors prepare quotes; owners/accountants issue invoices and can record confirmed offline receipts. Repeated no-op job-status requests do not create duplicate timeline/audit rows or reset progress. WebSocket/push delivery and online payment capture remain disabled until their infrastructure/providers are selected and configured.
 
 ## Tech stack and boundaries
 
-The customer portal accepts registration, insurance, warranty, and next-service dates/mileage per vehicle. It shows the latest delivered service date and derives service health (`unknown`, `ok`, `due_soon`, or `overdue`); a date target is `due_soon` within 30 days, while a reached date or odometer target is overdue. It does not send reminders through an external provider.
+The customer portal accepts registration, insurance, warranty, and next-service dates/mileage per vehicle. It shows the latest delivered service date and derives service health (`unknown`, `ok`, `due_soon`, or `overdue`); a date target is `due_soon` within 30 days, while a reached date or odometer target is overdue. Delivered-service history can be filtered by vehicle and delivery date. The saved Arabic preference sets the customer portal document language and RTL direction; Arabic UI copy is not fully translated yet. It does not send reminders through an external provider.
 
 - Python 3.13, Django 5.2 LTS, Django REST Framework, SimpleJWT, PostgreSQL, Redis.
 - Rust stable and Axum for the local synthetic mock API.
@@ -33,7 +33,7 @@ The customer portal accepts registration, insurance, warranty, and next-service 
 ## Phases from the blueprint
 
 1. MVP: service pages, accounts, vehicles, appointments, CRM basics, job cards/status history, invoices, and notification-provider boundaries.
-2. Engagement: live job polling, in-app appointment/job/estimate/invoice/payment notifications, estimates and approvals, invoice/payment records, customer profile/preferences, customer data export and deletion-request tracking, points/tiers with owner/marketing manual point adjustments, offer and coupon management, referral attribution, support triage, and feedback. Automatic reward issuance, tier rules, wallet credit, coupon redemption, scheduled reminders, and external provider notifications remain pending business rules and integrations. Deletion requests require owner review; account erasure is not automated until retention and legal rules are confirmed.
+2. Engagement: live job polling, in-app appointment/job/estimate/invoice/payment/support-ticket notifications, estimates and approvals, invoice/payment records, customer profile/preferences, customer data export and deletion-request tracking, points/tiers with owner/marketing manual point adjustments, offer and coupon management, referral attribution, support triage, and feedback. Automatic reward issuance, tier rules, wallet credit, coupon redemption, scheduled reminders, and external provider notifications remain pending business rules and integrations. Deletion requests require owner review; account erasure is not automated until retention and legal rules are confirmed.
 3. Growth: referral attribution, basic inventory/supplier/purchase-order workflows, role-filtered operational/finance/growth reports, lead pipeline APIs, and campaign planning are implemented. Cashback issuance, coupon redemption, campaign delivery, and inventory consumption from job work remain incomplete.
 4. Scale: branches, fleets, mobile apps, accounting, and recommendation integrations.
 
@@ -72,6 +72,8 @@ DRF uses versioned plural resources, JSON, structured validation, owner-scoped q
 
 JWT access tokens live only in frontend memory. Rotating refresh tokens use an HttpOnly, SameSite=Lax cookie. Refresh, logout, and login are CSRF protected; staff login also requires a valid TOTP code.
 
+Customer appointment lists and actions stay under `/api/v1/me/appointments/`; customers may cancel or reschedule only their own requests while they remain `requested`, and download a calendar event using the configured service duration. Staff listing, confirmation/cancellation, and job creation use `/api/v1/admin/appointments/`, restricted to owners, advisors, and store managers.
+
 ## Security and data boundaries
 
 - Staff roles follow the blueprint: advisor, technician, store manager, accountant, marketing manager, owner.
@@ -81,6 +83,7 @@ JWT access tokens live only in frontend memory. Rotating refresh tokens use an H
 - In-app notifications are delivered through a customer-owned, no-store inbox; read actions cannot access another customer's rows. The service does not send email, SMS, WhatsApp, or push messages.
 - Session views disclose token metadata only; JWT material is never rendered.
 - App-level throttling is a usage guard. It is not a substitute for an edge/WAF, shared Redis, and upstream denial-of-service controls.
+- Public registration combines a 5-per-hour scoped throttle with a hidden honeypot for basic scripted submissions; production still needs edge protection and may require a CAPTCHA provider.
 - The mock service binds to loopback and has synthetic records only; release builds omit mock routes.
 - The PWA service worker caches the app shell and Vite static assets only; API, account, and uploaded-media requests remain network-only.
 - External SMS, Google OAuth, payment, WhatsApp, and cloud storage integrations require new provider decisions and credentials.
@@ -88,6 +91,8 @@ JWT access tokens live only in frontend memory. Rotating refresh tokens use an H
 ## Performance approach
 
 There is no existing implementation or traffic baseline in either workspace. No measured speedup is claimed. Initial guardrails are bounded pagination, relation-aware queries, indexes aligned to current filters/sorts, compact JSON, and shared-cache configuration for multi-process environments. Profile real query plans and browser metrics before adding speculative caching or code splitting.
+
+One source-verified query reduction in the finance report combines the successful-payment sum and count into one aggregate. A read-only SQLite profile of those same filters showed the prior two operations issued 2 SELECTs and the combined aggregate issued 1; no response-time benchmark or production-database plan was measured.
 
 ## Verification policy
 
@@ -106,6 +111,7 @@ Workshop migrations for estimate revisions, invoice discounts, idempotent paymen
 - Customers can record vehicle odometer, registration, insurance, warranty, and next-service targets, and see local expiry/service-due notices without external message delivery.
 - Vehicle cards show the most recent delivered-service date and a derived service-health state; delivery-history reads have a matching composite index.
 - Customers can download an allowlisted JSON export of their platform records and request deletion; requests are auditable and owner-reviewed, with account erasure held for confirmed retention rules.
-- Appointment, estimate, workshop-status, invoice, and payment events appear in the customer's in-app notification inbox and can be marked read; external delivery remains unconfigured.
+- Customers can view paginated histories of delivered jobs with status timestamps; the endpoint scopes by customer and excludes staff notes and actor metadata.
+- Appointment, estimate, workshop-status, invoice, payment, and support-ticket receipt/status events appear in the customer's in-app notification inbox and can be marked read; external delivery remains unconfigured.
 - Rust mock routes bind to loopback, use synthetic fixtures only, and are absent from release builds.
 - The React/Vite client has public, customer, staff, and security views with an explicit mock/backend mode boundary.
