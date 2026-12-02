@@ -1,0 +1,10 @@
+Django>=5.2,<6.0
+djangorestframework>=3.16,<4.0
+djangorestframework-simplejwt[crypto]>=5.5.1,<6.0
+django-cors-headers>=4.9,<5.0
+django-filter>=25.1,<26.0
+django-redis>=5.4,<6.0
+drf-spectacular>=0.28,<0.30
+django-axes>=9.1,<10.0
+django-two-factor-auth[phonenumberslite]>=1.18.1,<2.0
+psycopg[binary]>=3.2,<4.0
